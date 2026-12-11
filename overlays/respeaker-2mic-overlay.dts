@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR GPL-2.0-only
-// Seeed ReSpeaker 2-Mic Pi HAT: 3 APA102 LEDs on SPI0 MOSI/SCLK and the button on GPIO17.
-// The audio codec uses the separate wm8960-soundcard overlay.
+// Seeed ReSpeaker 2-Mic Pi HAT: the WM8960 codec on I2C1 and I2S, 3 APA102 LEDs on
+// SPI0 MOSI/SCLK and the button on GPIO17. Use it in place of wm8960-soundcard.
 /dts-v1/;
 /plugin/;
 
@@ -55,6 +55,46 @@
 					gpios = <&gpio 17 1>;	/* GPIO_ACTIVE_LOW */
 					debounce-interval = <20>;
 				};
+			};
+		};
+	};
+
+	fragment@4 {
+		target = <&i2s_clk_producer>;
+		__overlay__ {
+			status = "okay";
+		};
+	};
+
+	fragment@5 {
+		target = <&i2c1>;
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			respeaker_codec: codec@1a {
+				compatible = "seeed,respeaker-2mic-wm8960";
+				reg = <0x1a>;
+				#sound-dai-cells = <0>;
+			};
+		};
+	};
+
+	fragment@6 {
+		target = <&sound>;
+		__overlay__ {
+			compatible = "simple-audio-card";
+			simple-audio-card,format = "i2s";
+			simple-audio-card,name = "wm8960-soundcard";
+			status = "okay";
+
+			simple-audio-card,cpu {
+				sound-dai = <&i2s_clk_producer>;
+			};
+
+			simple-audio-card,codec {
+				sound-dai = <&respeaker_codec>;
 			};
 		};
 	};

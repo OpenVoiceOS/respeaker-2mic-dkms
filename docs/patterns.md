@@ -28,7 +28,6 @@ Each LED is a multicolor LED class device: `respeaker-2mic:rgb:led0` to `led2`. 
 | :--- | :--- | :--- |
 | `boot_animation` | 1 | breathes the LEDs from probe until userspace sets a pattern |
 | `boot_color` | `0x001040` | the default `pattern_color` |
-| `card_id` | `wm8960soundcard` | the codec card, see [audio.md](audio.md); empty to leave the audio alone |
 
 ## Button
 

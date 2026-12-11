@@ -24,12 +24,14 @@ dkms install "$NAME/$VER"
 
 make -C driver dtbos
 install -m 644 overlays/respeaker-2mic.dtbo /boot/firmware/overlays/respeaker-2mic.dtbo
-for line in dtparam=i2c_arm=on dtoverlay=wm8960-soundcard dtoverlay=respeaker-2mic; do
+# The respeaker-2mic overlay holds the sound card, in place of wm8960-soundcard.
+sed -i '/^dtoverlay=wm8960-soundcard$/d' "$CONFIG"
+for line in dtparam=i2c_arm=on dtoverlay=respeaker-2mic; do
 	grep -qx "$line" "$CONFIG" || echo "$line" >> "$CONFIG"
 done
 
 install -m 644 driver/90-respeaker-2mic.rules /etc/udev/rules.d/
-# alsa-restore would load mixer values saved before the module set the codec.
+# alsa-restore would load the controls of the stock WM8960 driver.
 rm -f /var/lib/alsa/asound.state
 [ ! -e /etc/asound.conf ] || cmp -s audio/asound.conf /etc/asound.conf || cp /etc/asound.conf /etc/asound.conf.bak
 install -m 644 audio/asound.conf /etc/asound.conf

@@ -7,11 +7,6 @@
  * the pattern names are the same as in leds-sj201, aiy-patterns and
  * mark1-faceplate, so one PHAL plugin drives all of them.
  *
- * The module also sets the WM8960 card (wm8960soundcard) to fixed routing and
- * gain values when the card appears, and adds one "Master Playback Volume"
- * control that sets the speaker and headphone volumes together. With the codec
- * "Capture" volume, these are the two controls that a user changes.
- *
  * APA102 frame: 32 zero bits, then per LED 0b111 + 5-bit global brightness,
  * blue, green, red, then an end frame of at least LEDs / 2 one bits.
  */
@@ -28,8 +23,6 @@
 #include <linux/spi/spi.h>
 #include <linux/string.h>
 #include <linux/workqueue.h>
-#include <sound/control.h>
-#include <sound/core.h>
 
 #define RING			3
 #define FRAME_BYTES		(4 + 4 * RING + 4)
@@ -51,39 +44,6 @@ MODULE_PARM_DESC(boot_animation, "Breathe the LEDs from probe until userspace se
 static uint boot_color = 0x001040;
 module_param(boot_color, uint, 0444);
 MODULE_PARM_DESC(boot_color, "Default pattern colour, 0xRRGGBB");
-
-static char *card_id = "wm8960soundcard";
-module_param(card_id, charp, 0444);
-MODULE_PARM_DESC(card_id, "ALSA id of the codec card; empty to leave the audio alone");
-
-#define AUDIO_POLL_MS		500
-#define AUDIO_POLL_TRIES	120	/* the card can appear up to 60 s after the LEDs */
-
-/* Fixed codec settings: speaker on the JST connector, both microphones through the boost mixer. */
-static const struct {
-	const char *name;
-	long value;
-} codec_defaults[] = {
-	{ "Left Output Mixer PCM Playback Switch", 1 },
-	{ "Right Output Mixer PCM Playback Switch", 1 },
-	{ "Left Output Mixer Boost Bypass Switch", 0 },
-	{ "Right Output Mixer Boost Bypass Switch", 0 },
-	{ "Playback Volume", 230 },
-	{ "Speaker Playback Volume", 110 },
-	{ "Headphone Playback Volume", 110 },
-	{ "Speaker AC Volume", 4 },
-	{ "Speaker DC Volume", 4 },
-	{ "Left Input Mixer Boost Switch", 1 },
-	{ "Right Input Mixer Boost Switch", 1 },
-	{ "Left Boost Mixer LINPUT1 Switch", 1 },
-	{ "Right Boost Mixer RINPUT1 Switch", 1 },
-	{ "Left Input Boost Mixer LINPUT1 Volume", 1 },
-	{ "Right Input Boost Mixer RINPUT1 Volume", 1 },
-	{ "Capture Switch", 1 },
-	{ "Capture Volume", 30 },
-	{ "ADC PCM Capture Volume", 195 },
-	{ "ALC Function", 0 },
-};
 
 enum rs_pattern {
 	PAT_OFF, PAT_SOLID, PAT_PULSE, PAT_SPIN, PAT_RAINBOW,
@@ -131,10 +91,6 @@ struct rs2 {
 	u8 rising;		/* twinkle: bit i set while LED i fades in */
 	ktime_t pattern_start;
 	u8 buf[FRAME_BYTES];
-	struct delayed_work audio_work;
-	int audio_tries;
-	int card_number;	/* -1 until the card is set up */
-	struct snd_kcontrol *master;
 };
 
 struct rs_pattern_desc {
@@ -737,147 +693,6 @@ static void rs_stop(void *data)
 	rs_flush(rs);
 }
 
-/* Write a mixer control. Called with card->controls_rwsem held for writing. */
-static int rs_ctl_write(struct snd_card *card, const char *name, const long *values, int count)
-{
-	struct snd_ctl_elem_value *uval __free(kfree) = kzalloc(sizeof(*uval), GFP_KERNEL);
-	struct snd_kcontrol *kctl = snd_ctl_find_id_mixer(card, name);
-	struct snd_ctl_elem_info info = { };
-	int ret;
-
-	if (!uval)
-		return -ENOMEM;
-	if (!kctl)
-		return -ENOENT;
-	info.id = kctl->id;
-	ret = kctl->info(kctl, &info);
-	if (ret)
-		return ret;
-	for (int i = 0; i < info.count; i++) {
-		long v = values[min(i, count - 1)];
-
-		if (info.type == SNDRV_CTL_ELEM_TYPE_ENUMERATED)
-			uval->value.enumerated.item[i] = v;
-		else
-			uval->value.integer.value[i] = v;
-	}
-	uval->id = kctl->id;
-	ret = kctl->put(kctl, uval);
-	if (ret > 0)
-		snd_ctl_notify(card, SNDRV_CTL_EVENT_MASK_VALUE, &kctl->id);
-	return ret < 0 ? ret : 0;
-}
-
-/* Master: the speaker and the headphone volume, 0..127, in one stereo control. */
-static int rs_master_info(struct snd_kcontrol *kctl, struct snd_ctl_elem_info *info)
-{
-	info->type = SNDRV_CTL_ELEM_TYPE_INTEGER;
-	info->count = 2;
-	info->value.integer.min = 0;
-	info->value.integer.max = 127;
-	return 0;
-}
-
-static int rs_master_get(struct snd_kcontrol *kctl, struct snd_ctl_elem_value *uval)
-{
-	struct snd_kcontrol *spk = snd_ctl_find_id_mixer(kctl->private_data, "Speaker Playback Volume");
-
-	if (!spk)
-		return -ENOENT;
-	return spk->get(spk, uval);
-}
-
-/* Called with controls_rwsem held for writing by the control core. */
-static int rs_master_put(struct snd_kcontrol *kctl, struct snd_ctl_elem_value *uval)
-{
-	struct snd_card *card = kctl->private_data;
-	const long *v = uval->value.integer.value;
-	int ret;
-
-	if (v[0] < 0 || v[0] > 127 || v[1] < 0 || v[1] > 127)
-		return -EINVAL;
-	ret = rs_ctl_write(card, "Speaker Playback Volume", v, 2);
-	if (!ret)
-		ret = rs_ctl_write(card, "Headphone Playback Volume", v, 2);
-	return ret ?: 1;
-}
-
-static struct snd_card *rs_find_card(void)
-{
-	for (int i = 0; i < SNDRV_CARDS; i++) {
-		struct snd_card *card = snd_card_ref(i);
-
-		if (!card)
-			continue;
-		if (!strcmp(card->id, card_id))
-			return card;
-		snd_card_unref(card);
-	}
-	return NULL;
-}
-
-static void rs_audio_setup(struct work_struct *work)
-{
-	struct rs2 *rs = container_of(to_delayed_work(work), struct rs2, audio_work);
-	struct snd_card *card __free(snd_card_unref) = rs_find_card();
-	struct device *dev = &rs->spi->dev;
-	struct snd_kcontrol_new tmpl = {
-		.iface = SNDRV_CTL_ELEM_IFACE_MIXER,
-		.name = "Master Playback Volume",
-		.access = SNDRV_CTL_ELEM_ACCESS_READWRITE | SNDRV_CTL_ELEM_ACCESS_TLV_READ,
-		.info = rs_master_info,
-		.get = rs_master_get,
-		.put = rs_master_put,
-	};
-	struct snd_kcontrol *spk;
-	int ret;
-
-	if (!card) {
-		if (++rs->audio_tries < AUDIO_POLL_TRIES)
-			schedule_delayed_work(&rs->audio_work, msecs_to_jiffies(AUDIO_POLL_MS));
-		else
-			dev_warn(dev, "sound card %s not found\n", card_id);
-		return;
-	}
-
-	scoped_guard(rwsem_write, &card->controls_rwsem) {
-		for (int i = 0; i < ARRAY_SIZE(codec_defaults); i++) {
-			ret = rs_ctl_write(card, codec_defaults[i].name, &codec_defaults[i].value, 1);
-			if (ret)
-				dev_warn(dev, "%s: %d\n", codec_defaults[i].name, ret);
-		}
-		spk = snd_ctl_find_id_mixer(card, "Speaker Playback Volume");
-		if (spk)
-			tmpl.tlv.p = spk->tlv.p;
-	}
-
-	rs->master = snd_ctl_new1(&tmpl, card);
-	if (!rs->master)
-		return;
-	ret = snd_ctl_add(card, rs->master);
-	if (ret) {
-		rs->master = NULL;
-		dev_warn(dev, "Master control: %d\n", ret);
-		return;
-	}
-	rs->card_number = card->number;
-	dev_info(dev, "set up sound card %s\n", card_id);
-}
-
-/* Remove the Master control while the card still exists. */
-static void rs_audio_stop(void *data)
-{
-	struct rs2 *rs = data;
-	struct snd_card *card __free(snd_card_unref) = NULL;
-
-	cancel_delayed_work_sync(&rs->audio_work);
-	if (rs->card_number < 0)
-		return;
-	card = snd_card_ref(rs->card_number);
-	if (card && !strcmp(card->id, card_id) && snd_ctl_find_id_mixer(card, "Master Playback Volume") == rs->master)
-		snd_ctl_remove(card, rs->master);
-}
-
 static int rs_probe(struct spi_device *spi)
 {
 	struct device *dev = &spi->dev;
@@ -907,14 +722,6 @@ static int rs_probe(struct spi_device *spi)
 	ret = devm_add_action_or_reset(dev, rs_stop, rs);
 	if (ret)
 		return ret;
-
-	rs->card_number = -1;
-	INIT_DELAYED_WORK(&rs->audio_work, rs_audio_setup);
-	ret = devm_add_action_or_reset(dev, rs_audio_stop, rs);
-	if (ret)
-		return ret;
-	if (card_id && *card_id)
-		schedule_delayed_work(&rs->audio_work, 0);
 
 	guard(mutex)(&rs->lock);
 	return rs_set_pattern(rs, boot_animation ? PAT_BREATHE : PAT_OFF);

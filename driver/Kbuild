@@ -1,1 +1,1 @@
-obj-m += respeaker-2mic.o
+obj-m += respeaker-2mic.o respeaker-2mic-audio.o

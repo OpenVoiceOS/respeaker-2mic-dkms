@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Removes what install.sh installed. The wm8960-soundcard and i2c lines stay in config.txt.
+# Removes what install.sh installed and puts back the stock wm8960-soundcard overlay.
 set -eu
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
 cd "$(dirname "$0")"
@@ -16,7 +16,7 @@ if [ -e /etc/asound.conf.bak ]; then mv /etc/asound.conf.bak /etc/asound.conf; e
 systemctl daemon-reload
 udevadm control --reload
 
-sed -i '/^dtoverlay=respeaker-2mic$/d' /boot/firmware/config.txt
+sed -i 's/^dtoverlay=respeaker-2mic$/dtoverlay=wm8960-soundcard/' /boot/firmware/config.txt
 rm -f /boot/firmware/overlays/respeaker-2mic.dtbo
 if dkms status "$NAME/$VER" | grep -q .; then
 	dkms remove "$NAME/$VER" --all
