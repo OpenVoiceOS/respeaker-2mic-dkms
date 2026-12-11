@@ -35,6 +35,7 @@ rm -f /var/lib/alsa/asound.state
 install -m 644 audio/asound.conf /etc/asound.conf
 udevadm control --reload
 
+install -m 644 systemd/respeaker-2mic.conf /etc/modules-load.d/respeaker-2mic.conf
 install -m 644 systemd/respeaker-stage@.service /etc/systemd/system/
 install -D -m 644 systemd/respeaker-stage@ready.service.d/order.conf \
 	/etc/systemd/system/respeaker-stage@ready.service.d/order.conf

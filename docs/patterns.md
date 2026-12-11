@@ -51,4 +51,4 @@ The write-only attribute `stage` takes a boot stage, and the module renders it:
 
 A stage changes the LEDs only while the pattern is `breathe` or `progress`. When an application has set another pattern, a late stage leaves it.
 
-The template unit `respeaker-stage@.service` writes its instance name to `stage`. Each target wants its instance. `respeaker-stage@ready.service` follows the `multi-user` stage.
+The template unit `respeaker-stage@.service` writes its instance name to `stage`. Each target wants its instance. `respeaker-stage@ready.service` follows the `multi-user` stage. `/etc/modules-load.d/respeaker-2mic.conf` loads the module before `sysinit.target`, so that the first stages find the attribute.

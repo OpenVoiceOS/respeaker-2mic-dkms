@@ -11,7 +11,7 @@ for target in sysinit local-fs basic network-online multi-user ready; do
 	rm -f /etc/systemd/system/*.target.wants/respeaker-stage@$target.service
 done
 rm -rf /etc/systemd/system/respeaker-stage@ready.service.d
-rm -f /etc/systemd/system/respeaker-stage@.service /etc/udev/rules.d/90-respeaker-2mic.rules
+rm -f /etc/modules-load.d/respeaker-2mic.conf /etc/systemd/system/respeaker-stage@.service /etc/udev/rules.d/90-respeaker-2mic.rules
 if [ -e /etc/asound.conf.bak ]; then mv /etc/asound.conf.bak /etc/asound.conf; else rm -f /etc/asound.conf; fi
 systemctl daemon-reload
 udevadm control --reload
