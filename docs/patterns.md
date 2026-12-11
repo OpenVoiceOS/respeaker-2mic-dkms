@@ -25,24 +25,24 @@ Each LED is a multicolor LED class device: `respeaker-2mic:rgb:led0` to `led2`. 
 
 | Parameter | Default | Effect |
 | :--- | :--- | :--- |
-| `boot_animation` | 0 | 1 breathes the LEDs from probe until userspace sets a pattern |
-| `boot_color` | `0x0040ff` | the default `pattern_color` |
-
-`/etc/modprobe.d/respeaker-2mic.conf` sets `boot_animation=1 boot_color=0x001040`.
+| `boot_animation` | 1 | breathes the LEDs from probe until userspace sets a pattern |
+| `boot_color` | `0x001040` | the default `pattern_color` |
+| `card_id` | `wm8960soundcard` | the codec card, see [audio.md](audio.md); empty to leave the audio alone |
 
 ## Button
 
 The input device "respeaker_button" sends `BTN_0`: value 1 on press, 0 on release. This is the event of the Mark 1 knob click.
 
-## Boot stages
+## Boot and shutdown
 
-`respeaker-leds` sets a pattern from a shell. The systemd units call it:
+The module breathes the LEDs in `boot_color` from probe, and turns them off in its shutdown callback. The 5 V supply of the HAT stays on after the Pi halts, so dark LEDs show that the Pi is off.
+
+The systemd units are optional. Each one only writes the sysfs files through `respeaker-leds`:
 
 | Stage | Pattern |
 | :--- | :--- |
-| module probe | `breathe` 001040 |
 | `local-fs` to `multi-user` | `progress` 20 to 90 |
 | up | `breathe` 00c040 |
-| shutdown | `wipe` ffa000; the driver turns the LEDs off at power-off |
+| shutdown | `wipe` ffa000, until the module turns the LEDs off |
 
 A boot stage changes the LEDs only while the pattern is `breathe` or `progress`. When an application has set another pattern, the stages leave it.

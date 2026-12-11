@@ -7,14 +7,14 @@ cd "$(dirname "$0")"
 NAME=respeaker-2mic
 VER=$(sed -n 's/^PACKAGE_VERSION="\(.*\)"$/\1/p' driver/dkms.conf)
 
-systemctl disable respeaker-leds-boot.service respeaker-leds-up.service respeaker-leds-shutdown.service || true
+systemctl disable respeaker-leds-up.service respeaker-leds-shutdown.service || true
 for target in local-fs sysinit basic network-online multi-user; do
 	rm -f "/etc/systemd/system/$target.target.wants/respeaker-leds-stage@$target.service"
 done
-rm -f /etc/systemd/system/respeaker-leds-boot.service /etc/systemd/system/respeaker-leds-up.service \
+rm -f /etc/systemd/system/respeaker-leds-up.service \
 	/etc/systemd/system/respeaker-leds-shutdown.service /etc/systemd/system/respeaker-leds-stage@.service \
-	/usr/local/sbin/respeaker-leds /usr/local/sbin/respeaker-2mic-audio /etc/modprobe.d/respeaker-2mic.conf \
-	/etc/udev/rules.d/90-respeaker-2mic.rules /etc/udev/rules.d/91-respeaker-2mic-audio.rules
+	/usr/local/sbin/respeaker-leds \
+	/etc/udev/rules.d/90-respeaker-2mic.rules
 if [ -e /etc/asound.conf.bak ]; then mv /etc/asound.conf.bak /etc/asound.conf; else rm -f /etc/asound.conf; fi
 systemctl daemon-reload
 udevadm control --reload

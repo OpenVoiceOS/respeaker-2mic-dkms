@@ -1,6 +1,6 @@
 # respeaker-2mic-dkms
 
-A Linux 6.12 driver for the Seeed ReSpeaker 2-Mic Pi HAT on a Raspberry Pi, packaged for DKMS. It gives the 3 APA102 RGB LEDs a kernel pattern engine, the button an input device, and the WM8960 codec fixed mixer settings and an ALSA default.
+A Linux 6.12 driver for the Seeed ReSpeaker 2-Mic Pi HAT on a Raspberry Pi, packaged for DKMS. It gives the 3 APA102 RGB LEDs a kernel pattern engine, the button an input device, and the WM8960 codec fixed mixer settings with one `Master` volume.
 
 ```bash
 sudo ./install.sh
@@ -16,11 +16,10 @@ The pattern files and pattern names are the same as in `leds-sj201`, `aiy-patter
 
 | Part | Function |
 | :--- | :--- |
-| `respeaker-2mic` module | The APA102 LEDs on SPI0: 3 multicolor LED class devices and the pattern engine |
+| `respeaker-2mic` module | The APA102 LEDs on SPI0: 3 multicolor LED class devices, the pattern engine, the boot and shutdown patterns; the codec mixer settings and the `Master` control |
 | `respeaker-2mic` overlay | Binds the LEDs to the module, and the button on GPIO17 to `gpio-keys` (`BTN_0`) |
-| `respeaker-2mic-audio` | Sets the mixer when the `wm8960soundcard` card appears |
-| `/etc/asound.conf` | Makes the codec the default card, with one `Master` volume, one `Mic` gain, `dmix`, `dsnoop` and a `plug` for any rate |
-| systemd units | Show the boot progress, the "up" state and the shutdown on the LEDs |
+| `/etc/asound.conf` | Makes the codec the default card, with `dmix`, `dsnoop` and a `plug` for any rate |
+| systemd units (optional) | Write the boot progress, the "up" state and the shutdown to the LED sysfs files |
 
 ## Documentation
 

@@ -1,4 +1,0 @@
-# SPDX-License-Identifier: MIT
-# Set the mixer when the WM8960 card appears. Runs after the alsa-utils restore rule.
-ACTION=="add", SUBSYSTEM=="sound", KERNEL=="controlC*", ATTR{id}=="wm8960soundcard", \
-  RUN+="/usr/local/sbin/respeaker-2mic-audio"
