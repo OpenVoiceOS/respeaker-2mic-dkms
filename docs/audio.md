@@ -56,5 +56,7 @@ The install script keeps an older `/etc/asound.conf` as `/etc/asound.conf.bak`.
 A desktop image of Raspberry Pi OS runs PulseAudio or PipeWire for each user. Their ALSA hook replaces the default device with `pulse`. On a voice satellite, stop them for the user:
 
 ```bash
-systemctl --user mask --now pulseaudio.socket pulseaudio.service pipewire.socket pipewire-pulse.socket pipewire.service pipewire-pulse.service wireplumber.service
+U="pulseaudio.socket pulseaudio.service pipewire.socket pipewire-pulse.socket pipewire.service pipewire-pulse.service wireplumber.service"
+systemctl --user stop $U
+systemctl --user mask $U
 ```
