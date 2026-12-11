@@ -19,7 +19,7 @@ The pattern files and pattern names are the same as in `leds-sj201`, `aiy-patter
 | `respeaker-2mic` module | The APA102 LEDs on SPI0: 3 multicolor LED class devices and the pattern engine |
 | `respeaker-2mic` overlay | Binds the LEDs to the module, and the button on GPIO17 to `gpio-keys` (`BTN_0`) |
 | `respeaker-2mic-audio` | Sets the mixer when the `wm8960soundcard` card appears |
-| `/etc/asound.conf` | Makes the codec the default card, with `dmix`, `dsnoop` and a `plug` for any rate |
+| `/etc/asound.conf` | Makes the codec the default card, with one `Master` volume, one `Mic` gain, `dmix`, `dsnoop` and a `plug` for any rate |
 | systemd units | Show the boot progress, the "up" state and the shutdown on the LEDs |
 
 ## Documentation
