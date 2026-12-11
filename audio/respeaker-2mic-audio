@@ -1,0 +1,20 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Mixer settings of the ReSpeaker 2-Mic HAT WM8960 codec (card wm8960soundcard):
+# speaker on the JST connector, both microphones through the boost mixer.
+set -eu
+c="amixer -q -c wm8960soundcard sset"
+$c 'Left Output Mixer PCM' on
+$c 'Right Output Mixer PCM' on
+$c 'Playback' 230
+$c 'Speaker' 110
+$c 'Speaker AC' 4
+$c 'Speaker DC' 4
+$c 'Left Input Mixer Boost' on
+$c 'Right Input Mixer Boost' on
+$c 'Left Boost Mixer LINPUT1' on
+$c 'Right Boost Mixer RINPUT1' on
+$c 'Left Input Boost Mixer LINPUT1' 1
+$c 'Right Input Boost Mixer RINPUT1' 1
+$c 'Capture' 30 cap
+$c 'ADC PCM' 195

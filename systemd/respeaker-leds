@@ -1,0 +1,39 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Usage: respeaker-leds PATTERN [RRGGBB [PERIOD_MS [VALUE [RRGGBB2]]]]
+#        respeaker-leds stage NAME
+# Waits up to 10 s for the respeaker-2mic driver, then sets the LED pattern.
+# "stage" shows the boot progress of a systemd target, "up" or "shutdown".
+set -eu
+if [ "$1" = stage ]; then
+	stage=$2
+	case $2 in
+		local-fs) set -- progress 0040ff 1500 20 000008 ;;
+		sysinit) set -- progress 0040ff 1500 40 000008 ;;
+		basic) set -- progress 0040ff 1500 55 000008 ;;
+		network-online) set -- progress 00c0c0 1500 75 000008 ;;
+		multi-user) set -- progress 00c0c0 1500 90 000008 ;;
+		up) set -- breathe 00c040 4000 ;;
+		shutdown) set -- wipe ffa000 2000 ;;
+		*) echo "unknown stage $2" >&2; exit 1 ;;
+	esac
+fi
+for _ in $(seq 100); do
+	for d in /sys/bus/spi/drivers/respeaker-2mic/*/; do
+		[ -w "${d}pattern" ] && dir=$d && break 2
+	done
+	sleep 0.1
+done
+[ -n "${dir:-}" ] || { echo "respeaker-2mic driver not found" >&2; exit 1; }
+# A boot stage that finishes after OVOS took the LEDs over leaves the LEDs alone.
+if [ -n "${stage:-}" ] && [ "$stage" != shutdown ]; then
+	case $(cat "${dir}pattern") in
+		breathe | progress) ;;
+		*) exit 0 ;;
+	esac
+fi
+[ -z "${2:-}" ] || echo "$2" > "${dir}pattern_color"
+[ -z "${5:-}" ] || echo "$5" > "${dir}pattern_color2"
+[ -z "${3:-}" ] || echo "$3" > "${dir}pattern_period_ms"
+[ -z "${4:-}" ] || echo "$4" > "${dir}pattern_value"
+echo "$1" > "${dir}pattern"

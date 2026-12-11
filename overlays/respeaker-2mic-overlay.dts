@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: MIT OR GPL-2.0-only
+// Seeed ReSpeaker 2-Mic Pi HAT: 3 APA102 LEDs on SPI0 MOSI/SCLK and the button on GPIO17.
+// The audio codec uses the separate wm8960-soundcard overlay.
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "brcm,bcm2835";
+
+	fragment@0 {
+		target = <&spi0>;
+		__overlay__ {
+			status = "okay";
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			leds@0 {
+				compatible = "seeed,respeaker-2mic-leds";
+				reg = <0>;
+				spi-max-frequency = <8000000>;
+			};
+		};
+	};
+
+	/* spidev would claim chip select 0 */
+	fragment@1 {
+		target = <&spidev0>;
+		__overlay__ {
+			status = "disabled";
+		};
+	};
+
+	fragment@2 {
+		target = <&gpio>;
+		__overlay__ {
+			respeaker_button_pins: respeaker_button_pins {
+				brcm,pins = <17>;
+				brcm,function = <0>;	/* input */
+				brcm,pull = <2>;	/* up */
+			};
+		};
+	};
+
+	fragment@3 {
+		target-path = "/";
+		__overlay__ {
+			respeaker_button: respeaker_button {
+				compatible = "gpio-keys";
+				pinctrl-names = "default";
+				pinctrl-0 = <&respeaker_button_pins>;
+
+				button {
+					label = "ReSpeaker button";
+					linux,code = <0x100>;	/* BTN_0 */
+					gpios = <&gpio 17 1>;	/* GPIO_ACTIVE_LOW */
+					debounce-interval = <20>;
+				};
+			};
+		};
+	};
+};

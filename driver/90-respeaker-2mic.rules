@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+# Let group gpio write the LED class devices and the pattern attributes.
+ACTION=="add|change", SUBSYSTEM=="leds", KERNEL=="respeaker-2mic:*", \
+  RUN+="/bin/chgrp gpio /sys%p/brightness /sys%p/multi_intensity /sys%p/trigger", \
+  RUN+="/bin/chmod g+w /sys%p/brightness /sys%p/multi_intensity /sys%p/trigger"
+# The pattern attributes exist only after the driver binds, so match the bind event.
+ACTION=="bind", SUBSYSTEM=="spi", DRIVER=="respeaker-2mic", \
+  RUN+="/bin/chgrp gpio %S%p/pattern %S%p/pattern_color %S%p/pattern_color2 %S%p/pattern_brightness %S%p/pattern_value %S%p/pattern_period_ms %S%p/pixel", \
+  RUN+="/bin/chmod g+w %S%p/pattern %S%p/pattern_color %S%p/pattern_color2 %S%p/pattern_brightness %S%p/pattern_value %S%p/pattern_period_ms %S%p/pixel"
