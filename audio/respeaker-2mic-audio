@@ -18,3 +18,13 @@ $c 'Left Input Boost Mixer LINPUT1' 1
 $c 'Right Input Boost Mixer RINPUT1' 1
 $c 'Capture' 30 cap
 $c 'ADC PCM' 195
+# The softvol controls Master and Mic exist only after a program opened the default PCM once.
+# Open both directions for a moment so they exist at boot, then set them if they are new.
+new=
+amixer -c wm8960soundcard sget Master >/dev/null 2>&1 || new=1
+aplay -q -D default -f S16_LE -r 48000 -c 2 -d 1 /dev/zero 2>/dev/null || true
+arecord -q -D default -f S16_LE -r 48000 -c 2 -d 1 /dev/null 2>/dev/null || true
+if [ -n "$new" ]; then
+	amixer -q -c wm8960soundcard sset Master 75%
+	amixer -q -c wm8960soundcard sset Mic 0dB
+fi
