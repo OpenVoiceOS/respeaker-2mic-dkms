@@ -19,7 +19,7 @@ The pattern files and pattern names are the same as in `leds-sj201`, `aiy-patter
 | `respeaker-2mic` module | The APA102 LEDs on SPI0: 3 multicolor LED class devices, the pattern engine, the boot and shutdown patterns; the codec mixer settings and the `Master` control |
 | `respeaker-2mic` overlay | Binds the LEDs to the module, and the button on GPIO17 to `gpio-keys` (`BTN_0`) |
 | `/etc/asound.conf` | Makes the codec the default card, with `dmix`, `dsnoop` and a `plug` for any rate |
-| systemd units (optional) | Write the boot progress, the "up" state and the shutdown to the LED sysfs files |
+| `respeaker-stage@.service` | Writes each boot stage to the `stage` attribute; the module draws it |
 
 ## Documentation
 

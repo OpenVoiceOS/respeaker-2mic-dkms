@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=ReSpeaker LEDs: boot stage %i
+DefaultDependencies=no
+After=%i.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'echo %i > /sys/bus/spi/drivers/respeaker-2mic/spi0.0/stage'

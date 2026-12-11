@@ -625,11 +625,51 @@ static ssize_t pixel_store(struct device *dev, struct device_attribute *attr,
 	return rs_flush(rs) ?: count;
 }
 
+/* Boot stages, written by respeaker-stage@.service. A stage changes the LEDs only
+ * while the boot patterns show, so a stage that ends after an application took
+ * the LEDs over leaves them alone. */
+static const struct {
+	const char *name;
+	enum rs_pattern pattern;
+	u32 color;
+	u32 color2;
+	u32 period_ms;
+	u32 value;
+} stages[] = {
+	{ "sysinit", PAT_PROGRESS, 0x0040ff, 0x000008, 1500, 20 },
+	{ "local-fs", PAT_PROGRESS, 0x0040ff, 0x000008, 1500, 40 },
+	{ "basic", PAT_PROGRESS, 0x0040ff, 0x000008, 1500, 55 },
+	{ "network-online", PAT_PROGRESS, 0x00c0c0, 0x000008, 1500, 75 },
+	{ "multi-user", PAT_PROGRESS, 0x00c0c0, 0x000008, 1500, 90 },
+	{ "ready", PAT_BREATHE, 0x00c040, 0x000000, 4000, 0 },
+};
+
+static ssize_t stage_store(struct device *dev, struct device_attribute *attr,
+			   const char *buf, size_t count)
+{
+	struct rs2 *rs = dev_get_drvdata(dev);
+
+	for (int i = 0; i < ARRAY_SIZE(stages); i++) {
+		if (!sysfs_streq(buf, stages[i].name))
+			continue;
+		guard(mutex)(&rs->lock);
+		if (rs->pattern != PAT_BREATHE && rs->pattern != PAT_PROGRESS)
+			return count;
+		rs->color = stages[i].color;
+		rs->color2 = stages[i].color2;
+		rs->period_ms = stages[i].period_ms;
+		rs->value = stages[i].value;
+		return rs_set_pattern(rs, stages[i].pattern) ?: count;
+	}
+	return -EINVAL;
+}
+
 static DEVICE_ATTR_RW(pattern);
 static DEVICE_ATTR_RO(patterns);
 static DEVICE_ATTR_RW(pattern_color);
 static DEVICE_ATTR_RW(pattern_color2);
 static DEVICE_ATTR_WO(pixel);
+static DEVICE_ATTR_WO(stage);
 
 static struct attribute *rs_attrs[] = {
 	&dev_attr_pattern.attr,
@@ -640,6 +680,7 @@ static struct attribute *rs_attrs[] = {
 	&dev_attr_pattern_value.attr,
 	&dev_attr_pattern_period_ms.attr,
 	&dev_attr_pixel.attr,
+	&dev_attr_stage.attr,
 	NULL
 };
 ATTRIBUTE_GROUPS(rs);

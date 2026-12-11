@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # Installs the ReSpeaker 2-Mic HAT driver with DKMS, the overlay, the udev rule,
-# /etc/asound.conf and the optional LED stage units. Run as root from the
+# /etc/asound.conf and the LED boot stage unit. Run as root from the
 # repository root. Needs dkms, device-tree-compiler and the kernel headers.
 set -eu
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
@@ -35,12 +35,12 @@ rm -f /var/lib/alsa/asound.state
 install -m 644 audio/asound.conf /etc/asound.conf
 udevadm control --reload
 
-install -m 755 systemd/respeaker-leds /usr/local/sbin/respeaker-leds
-install -m 644 systemd/respeaker-leds-up.service \
-	systemd/respeaker-leds-shutdown.service systemd/respeaker-leds-stage@.service /etc/systemd/system/
+install -m 644 systemd/respeaker-stage@.service /etc/systemd/system/
+install -D -m 644 systemd/respeaker-stage@ready.service.d/order.conf \
+	/etc/systemd/system/respeaker-stage@ready.service.d/order.conf
 systemctl daemon-reload
-systemctl enable respeaker-leds-up.service respeaker-leds-shutdown.service
-for target in local-fs sysinit basic network-online multi-user; do
-	systemctl add-wants "$target.target" "respeaker-leds-stage@$target.service"
+for target in sysinit local-fs basic network-online multi-user; do
+	systemctl add-wants "$target.target" "respeaker-stage@$target.service"
 done
+systemctl add-wants multi-user.target respeaker-stage@ready.service
 echo "installed; reboot to apply the overlay"

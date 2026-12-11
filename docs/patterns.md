@@ -13,6 +13,7 @@ The directory is `/sys/bus/spi/drivers/respeaker-2mic/spi0.0`.
 | `pattern_brightness` | read, write | 0 to 255; scales the colours |
 | `pattern_period_ms` | read, write | 300 to 20000 |
 | `pattern_value` | read, write | 0 to 100, for `level` and `progress` |
+| `stage` | write | a boot stage, see below |
 | `pixel` | write | `<index> <RRGGBB>`, index 0 to 2; the pattern becomes `off` and the other LEDs keep their colour |
 
 The engine renders the 3 LEDs as a ring of 3 pixels, each 40 ms. It writes to the SPI bus only when the frame changes.
@@ -37,12 +38,17 @@ The input device "respeaker_button" sends `BTN_0`: value 1 on press, 0 on releas
 
 The module breathes the LEDs in `boot_color` from probe, and turns them off in its shutdown callback. The 5 V supply of the HAT stays on after the Pi halts, so dark LEDs show that the Pi is off.
 
-The systemd units are optional. Each one only writes the sysfs files through `respeaker-leds`:
+The write-only attribute `stage` takes a boot stage, and the module renders it:
 
 | Stage | Pattern |
 | :--- | :--- |
-| `local-fs` to `multi-user` | `progress` 20 to 90 |
-| up | `breathe` 00c040 |
-| shutdown | `wipe` ffa000, until the module turns the LEDs off |
+| `sysinit` | `progress` 20, 0040ff |
+| `local-fs` | `progress` 40, 0040ff |
+| `basic` | `progress` 55, 0040ff |
+| `network-online` | `progress` 75, 00c0c0 |
+| `multi-user` | `progress` 90, 00c0c0 |
+| `ready` | `breathe` 00c040 |
 
-A boot stage changes the LEDs only while the pattern is `breathe` or `progress`. When an application has set another pattern, the stages leave it.
+A stage changes the LEDs only while the pattern is `breathe` or `progress`. When an application has set another pattern, a late stage leaves it.
+
+The template unit `respeaker-stage@.service` writes its instance name to `stage`. Each target wants its instance. `respeaker-stage@ready.service` follows the `multi-user` stage.
