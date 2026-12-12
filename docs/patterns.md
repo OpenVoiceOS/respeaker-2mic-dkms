@@ -13,6 +13,7 @@ The directory is `/sys/bus/spi/drivers/respeaker-2mic/spi0.0`.
 | `pattern_brightness` | read, write | 0 to 255; scales the colours |
 | `pattern_period_ms` | read, write | 300 to 20000 |
 | `pattern_value` | read, write | 0 to 100, for `level` and `progress` |
+| `stage` | write | a boot stage, see below |
 | `pixel` | write | `<index> <RRGGBB>`, index 0 to 2; the pattern becomes `off` and the other LEDs keep their colour |
 
 The engine renders the 3 LEDs as a ring of 3 pixels, each 40 ms. It writes to the SPI bus only when the frame changes.
@@ -25,24 +26,38 @@ Each LED is a multicolor LED class device: `respeaker-2mic:rgb:led0` to `led2`. 
 
 | Parameter | Default | Effect |
 | :--- | :--- | :--- |
-| `boot_animation` | 0 | 1 breathes the LEDs from probe until userspace sets a pattern |
-| `boot_color` | `0x0040ff` | the default `pattern_color` |
-
-`/etc/modprobe.d/respeaker-2mic.conf` sets `boot_animation=1 boot_color=0x001040`.
+| `boot_animation` | 1 | breathes the LEDs from probe until userspace sets a pattern |
+| `boot_color` | `0x001040` | the default `pattern_color` |
 
 ## Button
 
 The input device "respeaker_button" sends `BTN_0`: value 1 on press, 0 on release. This is the event of the Mark 1 knob click.
 
-## Boot stages
+## Boot and shutdown
 
-`respeaker-leds` sets a pattern from a shell. The systemd units call it:
+The module breathes the LEDs in `boot_color` from probe, and turns them off in its shutdown callback. The 5 V supply of the HAT stays on after the Pi halts, so dark LEDs show that the Pi is off.
+
+The write-only attribute `stage` takes a boot stage, and the module renders it:
 
 | Stage | Pattern |
 | :--- | :--- |
-| module probe | `breathe` 001040 |
-| `local-fs` to `multi-user` | `progress` 20 to 90 |
-| up | `breathe` 00c040 |
-| shutdown | `wipe` ffa000; the driver turns the LEDs off at power-off |
+| `local-fs` | `progress` 20, 0040ff |
+| `sysinit` | `progress` 40, 0040ff |
+| `basic` | `progress` 55, 0040ff |
+| `network-online` | `progress` 75, 00c0c0 |
+| `multi-user` | `progress` 90, 00c0c0 |
+| `ready` | `breathe` 00c040 |
 
-A boot stage changes the LEDs only while the pattern is `breathe` or `progress`. When an application has set another pattern, the stages leave it.
+A stage changes the LEDs only when it comes after the last stage shown, and only while the pattern is `breathe` or `progress`. When an application has set another pattern, a late stage leaves it.
+
+The template unit `respeaker-stage@.service` writes its instance name to `stage`. Each target wants its instance. The standalone unit `respeaker-stage-ready.service` writes `ready` after `multi-user.target` and the `multi-user` stage. `/etc/modules-load.d/respeaker-2mic.conf` loads the module before `sysinit.target`, so that the first stages find the attribute.
+
+## Integration
+
+The unit `respeaker-stage-ready.service` depends only on the OS. A systemd drop-in `respeaker-stage-ready.service.d/*.conf` can delay `ready`, for example until a voice assistant is up. Without a drop-in, the signal of the OS applies.
+
+```ini
+# /etc/systemd/system/respeaker-stage-ready.service.d/wait.conf
+[Service]
+ExecStartPre=/usr/local/bin/wait-for-assistant
+```

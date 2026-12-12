@@ -38,10 +38,10 @@
 #define TWINKLE_FALL		24
 #define TWINKLE_ODDS		40
 
-static bool boot_animation;
+static bool boot_animation = true;
 module_param(boot_animation, bool, 0444);
 MODULE_PARM_DESC(boot_animation, "Breathe the LEDs from probe until userspace sets a pattern");
-static uint boot_color = 0x0040ff;
+static uint boot_color = 0x001040;
 module_param(boot_color, uint, 0444);
 MODULE_PARM_DESC(boot_color, "Default pattern colour, 0xRRGGBB");
 
@@ -84,6 +84,7 @@ struct rs2 {
 	u32 brightness;		/* 0..255, scales every pattern */
 	u32 value;		/* 0..100, read by level and progress */
 	u32 period_ms;
+	int stage_shown;	/* index in stages[], -1 before the first */
 	u32 ring[RING];		/* the rendered frame, 0xRRGGBB */
 	u32 shown[RING];	/* the frame on the LEDs */
 	bool shown_valid;
@@ -581,11 +582,55 @@ static ssize_t pixel_store(struct device *dev, struct device_attribute *attr,
 	return rs_flush(rs) ?: count;
 }
 
+/* Boot stages, written by respeaker-stage@.service. A stage that is not later
+ * than the last one shown changes nothing. A stage changes the LEDs only
+ * while the boot patterns show, so a stage that ends after an application took
+ * the LEDs over leaves them alone. */
+static const struct {
+	const char *name;
+	enum rs_pattern pattern;
+	u32 color;
+	u32 color2;
+	u32 period_ms;
+	u32 value;
+} stages[] = {
+	{ "local-fs", PAT_PROGRESS, 0x0040ff, 0x000008, 1500, 20 },
+	{ "sysinit", PAT_PROGRESS, 0x0040ff, 0x000008, 1500, 40 },
+	{ "basic", PAT_PROGRESS, 0x0040ff, 0x000008, 1500, 55 },
+	{ "network-online", PAT_PROGRESS, 0x00c0c0, 0x000008, 1500, 75 },
+	{ "multi-user", PAT_PROGRESS, 0x00c0c0, 0x000008, 1500, 90 },
+	{ "ready", PAT_BREATHE, 0x00c040, 0x000000, 4000, 0 },
+};
+
+static ssize_t stage_store(struct device *dev, struct device_attribute *attr,
+			   const char *buf, size_t count)
+{
+	struct rs2 *rs = dev_get_drvdata(dev);
+
+	for (int i = 0; i < ARRAY_SIZE(stages); i++) {
+		if (!sysfs_streq(buf, stages[i].name))
+			continue;
+		guard(mutex)(&rs->lock);
+		if (i <= rs->stage_shown)
+			return count;
+		rs->stage_shown = i;
+		if (rs->pattern != PAT_BREATHE && rs->pattern != PAT_PROGRESS)
+			return count;
+		rs->color = stages[i].color;
+		rs->color2 = stages[i].color2;
+		rs->period_ms = stages[i].period_ms;
+		rs->value = stages[i].value;
+		return rs_set_pattern(rs, stages[i].pattern) ?: count;
+	}
+	return -EINVAL;
+}
+
 static DEVICE_ATTR_RW(pattern);
 static DEVICE_ATTR_RO(patterns);
 static DEVICE_ATTR_RW(pattern_color);
 static DEVICE_ATTR_RW(pattern_color2);
 static DEVICE_ATTR_WO(pixel);
+static DEVICE_ATTR_WO(stage);
 
 static struct attribute *rs_attrs[] = {
 	&dev_attr_pattern.attr,
@@ -596,6 +641,7 @@ static struct attribute *rs_attrs[] = {
 	&dev_attr_pattern_value.attr,
 	&dev_attr_pattern_period_ms.attr,
 	&dev_attr_pixel.attr,
+	&dev_attr_stage.attr,
 	NULL
 };
 ATTRIBUTE_GROUPS(rs);
@@ -667,6 +713,7 @@ static int rs_probe(struct spi_device *spi)
 	rs->brightness = 255;
 	rs->value = 0;
 	rs->period_ms = PERIOD_DEFAULT_MS;
+	rs->stage_shown = -1;
 	ret = devm_mutex_init(dev, &rs->lock);
 	if (ret)
 		return ret;

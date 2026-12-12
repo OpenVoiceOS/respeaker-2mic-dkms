@@ -1,9 +1,0 @@
-[Unit]
-Description=ReSpeaker LEDs boot progress after %i.target
-DefaultDependencies=no
-After=%i.target
-
-[Service]
-Type=oneshot
-RemainAfterExit=yes
-ExecStart=/usr/local/sbin/respeaker-leds stage %i
