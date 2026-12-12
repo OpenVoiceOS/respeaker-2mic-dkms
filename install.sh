@@ -39,11 +39,13 @@ udevadm control --reload
 
 install -m 644 systemd/respeaker-2mic.conf /etc/modules-load.d/respeaker-2mic.conf
 install -m 644 systemd/respeaker-stage@.service /etc/systemd/system/
-install -D -m 644 systemd/respeaker-stage@ready.service.d/order.conf \
-	/etc/systemd/system/respeaker-stage@ready.service.d/order.conf
+install -m 644 systemd/respeaker-stage-ready.service /etc/systemd/system/
+# The ready instance of the template, from earlier versions.
+rm -rf /etc/systemd/system/respeaker-stage@ready.service.d
+rm -f /etc/systemd/system/multi-user.target.wants/respeaker-stage@ready.service
 systemctl daemon-reload
 for target in sysinit local-fs basic network-online multi-user; do
 	systemctl add-wants "$target.target" "respeaker-stage@$target.service"
 done
-systemctl add-wants multi-user.target respeaker-stage@ready.service
+systemctl enable respeaker-stage-ready.service
 echo "installed; reboot to apply the overlay"

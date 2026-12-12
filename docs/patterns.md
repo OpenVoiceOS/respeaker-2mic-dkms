@@ -50,4 +50,14 @@ The write-only attribute `stage` takes a boot stage, and the module renders it:
 
 A stage changes the LEDs only while the pattern is `breathe` or `progress`. When an application has set another pattern, a late stage leaves it.
 
-The template unit `respeaker-stage@.service` writes its instance name to `stage`. Each target wants its instance. `respeaker-stage@ready.service` follows the `multi-user` stage. `/etc/modules-load.d/respeaker-2mic.conf` loads the module before `sysinit.target`, so that the first stages find the attribute.
+The template unit `respeaker-stage@.service` writes its instance name to `stage`. Each target wants its instance. The standalone unit `respeaker-stage-ready.service` writes `ready` after `multi-user.target` and the `multi-user` stage. `/etc/modules-load.d/respeaker-2mic.conf` loads the module before `sysinit.target`, so that the first stages find the attribute.
+
+## Integration
+
+The unit `respeaker-stage-ready.service` depends only on the OS. A systemd drop-in `respeaker-stage-ready.service.d/*.conf` can delay `ready`, for example until a voice assistant is up. Without a drop-in, the signal of the OS applies.
+
+```ini
+# /etc/systemd/system/respeaker-stage-ready.service.d/wait.conf
+[Service]
+ExecStartPre=/usr/local/bin/wait-for-assistant
+```

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT
+# Final boot stage of the ReSpeaker LEDs. Standalone: it needs only the OS.
+# A drop-in respeaker-stage-ready.service.d/*.conf may delay it.
+[Unit]
+Description=ReSpeaker LEDs: boot stage ready
+After=multi-user.target respeaker-stage@multi-user.service
+ConditionPathExists=/sys/bus/spi/drivers/respeaker-2mic/spi0.0/stage
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'echo ready > /sys/bus/spi/drivers/respeaker-2mic/spi0.0/stage'
+
+[Install]
+WantedBy=multi-user.target
