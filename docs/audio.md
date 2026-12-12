@@ -10,7 +10,7 @@ The driver sets the routing and the gains once, at probe. The card has only thre
 
 | Control | Range | Function |
 | :--- | :--- | :--- |
-| `Master` | 0 to 127 (-121 dB to +6 dB) | the speaker and the headphone volume together |
+| `Master` | 48 to 127 (-73 dB to +6 dB) | the speaker and the headphone volume together. Codes below 48 mute the codec output and are not available |
 | `Capture` | 0 to 63 (-17.25 dB to +30 dB) | the input PGA of both microphones |
 | `Capture` switch | on, off | mutes the microphones |
 

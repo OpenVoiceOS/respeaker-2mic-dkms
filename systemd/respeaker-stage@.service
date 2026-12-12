@@ -3,6 +3,7 @@
 Description=ReSpeaker LEDs: boot stage %i
 DefaultDependencies=no
 After=%i.target
+ConditionPathExists=/sys/bus/spi/drivers/respeaker-2mic/spi0.0/stage
 
 [Service]
 Type=oneshot

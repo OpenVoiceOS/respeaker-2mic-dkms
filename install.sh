@@ -30,6 +30,15 @@ for line in dtparam=i2c_arm=on dtoverlay=respeaker-2mic; do
 	grep -qx "$line" "$CONFIG" || echo "$line" >> "$CONFIG"
 done
 
+# Files of earlier versions of this package.
+rm -f /etc/udev/rules.d/91-respeaker-2mic-audio.rules /usr/local/sbin/respeaker-2mic-audio /usr/local/sbin/respeaker-leds
+grep -qs boot_animation /etc/modprobe.d/respeaker-2mic.conf && rm -f /etc/modprobe.d/respeaker-2mic.conf
+for u in respeaker-leds-boot respeaker-leds-up respeaker-leds-shutdown; do
+	systemctl disable "$u.service" 2>/dev/null || true
+	rm -f "/etc/systemd/system/$u.service"
+done
+rm -f /etc/systemd/system/*.target.wants/respeaker-leds-stage@*.service /etc/systemd/system/respeaker-leds-stage@.service
+
 install -m 644 driver/90-respeaker-2mic.rules /etc/udev/rules.d/
 # alsa-restore would load the controls of the stock WM8960 driver.
 rm -f /var/lib/alsa/asound.state

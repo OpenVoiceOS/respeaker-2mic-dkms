@@ -41,14 +41,14 @@ The write-only attribute `stage` takes a boot stage, and the module renders it:
 
 | Stage | Pattern |
 | :--- | :--- |
-| `sysinit` | `progress` 20, 0040ff |
-| `local-fs` | `progress` 40, 0040ff |
+| `local-fs` | `progress` 20, 0040ff |
+| `sysinit` | `progress` 40, 0040ff |
 | `basic` | `progress` 55, 0040ff |
 | `network-online` | `progress` 75, 00c0c0 |
 | `multi-user` | `progress` 90, 00c0c0 |
 | `ready` | `breathe` 00c040 |
 
-A stage changes the LEDs only while the pattern is `breathe` or `progress`. When an application has set another pattern, a late stage leaves it.
+A stage changes the LEDs only when it comes after the last stage shown, and only while the pattern is `breathe` or `progress`. When an application has set another pattern, a late stage leaves it.
 
 The template unit `respeaker-stage@.service` writes its instance name to `stage`. Each target wants its instance. The standalone unit `respeaker-stage-ready.service` writes `ready` after `multi-user.target` and the `multi-user` stage. `/etc/modules-load.d/respeaker-2mic.conf` loads the module before `sysinit.target`, so that the first stages find the attribute.
 

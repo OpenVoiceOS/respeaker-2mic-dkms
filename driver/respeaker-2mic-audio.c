@@ -123,14 +123,17 @@ static const struct reg_sequence rs_init[] = {
 	{ R_POWER2, POWER2_ON },
 };
 
-static const DECLARE_TLV_DB_SCALE(out_tlv, -12100, 100, 1);
+static const DECLARE_TLV_DB_SCALE(out_tlv, -7300, 100, 0);
 static const DECLARE_TLV_DB_SCALE(in_tlv, -1725, 75, 0);
+
+/* Codes below 48 mute the output, so the control starts at 48 (-73 dB). */
+#define MASTER_MIN	48
 
 static int rs_master_info(struct snd_kcontrol *kctl, struct snd_ctl_elem_info *info)
 {
 	info->type = SNDRV_CTL_ELEM_TYPE_INTEGER;
 	info->count = 2;
-	info->value.integer.min = 0;
+	info->value.integer.min = MASTER_MIN;
 	info->value.integer.max = 127;
 	return 0;
 }
@@ -139,8 +142,8 @@ static int rs_master_get(struct snd_kcontrol *kctl, struct snd_ctl_elem_value *u
 {
 	struct snd_soc_component *c = snd_kcontrol_chip(kctl);
 
-	uval->value.integer.value[0] = snd_soc_component_read(c, R_LOUT2) & 0x7f;
-	uval->value.integer.value[1] = snd_soc_component_read(c, R_ROUT2) & 0x7f;
+	uval->value.integer.value[0] = max(snd_soc_component_read(c, R_LOUT2) & 0x7f, MASTER_MIN);
+	uval->value.integer.value[1] = max(snd_soc_component_read(c, R_ROUT2) & 0x7f, MASTER_MIN);
 	return 0;
 }
 
@@ -152,7 +155,7 @@ static int rs_master_put(struct snd_kcontrol *kctl, struct snd_ctl_elem_value *u
 	long r = uval->value.integer.value[1];
 	int changed;
 
-	if (l < 0 || l > 127 || r < 0 || r > 127)
+	if (l < MASTER_MIN || l > 127 || r < MASTER_MIN || r > 127)
 		return -EINVAL;
 	changed = (snd_soc_component_read(c, R_LOUT2) & 0x7f) != l ||
 		  (snd_soc_component_read(c, R_ROUT2) & 0x7f) != r;

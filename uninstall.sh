@@ -7,6 +7,15 @@ cd "$(dirname "$0")"
 NAME=respeaker-2mic
 VER=$(sed -n 's/^PACKAGE_VERSION="\(.*\)"$/\1/p' driver/dkms.conf)
 
+# Files of earlier versions of this package.
+rm -f /etc/udev/rules.d/91-respeaker-2mic-audio.rules /usr/local/sbin/respeaker-2mic-audio /usr/local/sbin/respeaker-leds
+grep -qs boot_animation /etc/modprobe.d/respeaker-2mic.conf && rm -f /etc/modprobe.d/respeaker-2mic.conf
+for u in respeaker-leds-boot respeaker-leds-up respeaker-leds-shutdown; do
+	systemctl disable "$u.service" 2>/dev/null || true
+	rm -f "/etc/systemd/system/$u.service"
+done
+rm -f /etc/systemd/system/*.target.wants/respeaker-leds-stage@*.service /etc/systemd/system/respeaker-leds-stage@.service
+
 for target in sysinit local-fs basic network-online multi-user ready; do
 	rm -f /etc/systemd/system/*.target.wants/respeaker-stage@$target.service
 done
