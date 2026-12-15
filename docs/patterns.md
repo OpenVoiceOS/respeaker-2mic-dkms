@@ -17,7 +17,7 @@ The directory is `/sys/bus/spi/drivers/respeaker-2mic/spi0.0`.
 | `pixel` | read, write | write `<index> <RRGGBB>`, index 0 to 2; the pattern becomes `off` and the other LEDs keep their colour. A read returns the frame, as `frame` does |
 | `frame` | read | 3 values `RRGGBB`, separated by spaces, LED 0 first: the colours that the driver last sent to the 3 LEDs without an SPI error, after the brightness scale |
 
-`pixel`, `frame` and the LED class devices change only after the SPI transfer succeeds. After a failed transfer, they keep the colours of the last frame that was sent, and the next render sends the frame again.
+`pixel` and `frame` change only after the SPI transfer succeeds. After a failed transfer, they keep the colours of the last frame that was sent. An animated pattern sends the frame again at its next step; a static pattern sends it at its next change. The LED class devices store the new brightness before the transfer, so they can read a value that the LEDs do not show.
 
 The engine renders the 3 LEDs as a ring of 3 pixels, each 40 ms. It writes to the SPI bus only when the frame changes.
 
