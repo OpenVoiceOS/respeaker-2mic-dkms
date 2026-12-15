@@ -51,7 +51,7 @@
 
 				button {
 					label = "ReSpeaker button";
-					linux,code = <0x100>;	/* BTN_0 */
+					linux,code = <0x246>;	/* KEY_VOICECOMMAND (582) */
 					gpios = <&gpio 17 1>;	/* GPIO_ACTIVE_LOW */
 					debounce-interval = <20>;
 				};

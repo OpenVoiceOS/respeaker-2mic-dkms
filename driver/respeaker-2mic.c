@@ -625,12 +625,49 @@ static ssize_t stage_store(struct device *dev, struct device_attribute *attr,
 	return -EINVAL;
 }
 
+/* The last stage that was written, or "none". */
+static ssize_t stage_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	struct rs2 *rs = dev_get_drvdata(dev);
+
+	guard(mutex)(&rs->lock);
+	return sysfs_emit(buf, "%s\n", rs->stage_shown < 0 ? "none" : stages[rs->stage_shown].name);
+}
+
+/* The colours that the driver last sent, one RRGGBB value per LED. Called with rs->lock held. */
+static ssize_t rs_frame_emit(struct rs2 *rs, char *buf)
+{
+	ssize_t len = 0;
+
+	for (int i = 0; i < RING; i++)
+		len += sysfs_emit_at(buf, len, "%s%06x", i ? " " : "",
+				     rs_scale(rs->shown[i], rs->brightness));
+	return len + sysfs_emit_at(buf, len, "\n");
+}
+
+static ssize_t pixel_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	struct rs2 *rs = dev_get_drvdata(dev);
+
+	guard(mutex)(&rs->lock);
+	return rs_frame_emit(rs, buf);
+}
+
+static ssize_t frame_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	struct rs2 *rs = dev_get_drvdata(dev);
+
+	guard(mutex)(&rs->lock);
+	return rs_frame_emit(rs, buf);
+}
+
 static DEVICE_ATTR_RW(pattern);
 static DEVICE_ATTR_RO(patterns);
 static DEVICE_ATTR_RW(pattern_color);
 static DEVICE_ATTR_RW(pattern_color2);
-static DEVICE_ATTR_WO(pixel);
-static DEVICE_ATTR_WO(stage);
+static DEVICE_ATTR_RW(pixel);
+static DEVICE_ATTR_RW(stage);
+static DEVICE_ATTR_RO(frame);
 
 static struct attribute *rs_attrs[] = {
 	&dev_attr_pattern.attr,
@@ -642,6 +679,7 @@ static struct attribute *rs_attrs[] = {
 	&dev_attr_pattern_period_ms.attr,
 	&dev_attr_pixel.attr,
 	&dev_attr_stage.attr,
+	&dev_attr_frame.attr,
 	NULL
 };
 ATTRIBUTE_GROUPS(rs);
