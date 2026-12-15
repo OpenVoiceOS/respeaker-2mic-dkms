@@ -13,8 +13,11 @@ The directory is `/sys/bus/spi/drivers/respeaker-2mic/spi0.0`.
 | `pattern_brightness` | read, write | 0 to 255; scales the colours |
 | `pattern_period_ms` | read, write | 300 to 20000 |
 | `pattern_value` | read, write | 0 to 100, for `level` and `progress` |
-| `stage` | write | a boot stage, see below |
-| `pixel` | write | `<index> <RRGGBB>`, index 0 to 2; the pattern becomes `off` and the other LEDs keep their colour |
+| `stage` | read, write | a boot stage, see below; reads the last stage that the driver processed, or `none`. The driver ignores a stage that does not come after that stage |
+| `pixel` | read, write | write `<index> <RRGGBB>`, index 0 to 2; the pattern becomes `off` and the other LEDs keep their colour. A read returns the frame, as `frame` does |
+| `frame` | read | 3 values `RRGGBB`, separated by spaces, LED 0 first: the colours that the driver last sent to the 3 LEDs without an SPI error, after the brightness scale |
+
+`pixel` and `frame` change only after the SPI transfer succeeds. After a failed transfer, they keep the colours of the last frame that was sent. An animated pattern sends the frame again at its next step; a static pattern sends it at its next change. The LED class devices store the new brightness before the transfer, so they can read a value that the LEDs do not show.
 
 The engine renders the 3 LEDs as a ring of 3 pixels, each 40 ms. It writes to the SPI bus only when the frame changes.
 
@@ -31,13 +34,13 @@ Each LED is a multicolor LED class device: `respeaker-2mic:rgb:led0` to `led2`. 
 
 ## Button
 
-The input device "respeaker_button" sends `BTN_0`: value 1 on press, 0 on release. This is the event of the Mark 1 knob click.
+The input device "respeaker_button" sends `KEY_VOICECOMMAND` (582): value 1 on press, 0 on release. The board presets of `ovos-PHAL-plugin-hotkeys` map this key to listen. The plugin `ovos-PHAL-plugin-dkms-patterns` does not read buttons.
 
 ## Boot and shutdown
 
 The module breathes the LEDs in `boot_color` from probe, and turns them off in its shutdown callback. The 5 V supply of the HAT stays on after the Pi halts, so dark LEDs show that the Pi is off.
 
-The write-only attribute `stage` takes a boot stage, and the module renders it:
+The attribute `stage` takes a boot stage, and the module renders it:
 
 | Stage | Pattern |
 | :--- | :--- |
@@ -48,7 +51,7 @@ The write-only attribute `stage` takes a boot stage, and the module renders it:
 | `multi-user` | `progress` 90, 00c0c0 |
 | `ready` | `breathe` 00c040 |
 
-A stage changes the LEDs only when it comes after the last stage shown, and only while the pattern is `breathe` or `progress`. When an application has set another pattern, a late stage leaves it.
+A stage that does not come after the last processed stage changes nothing. After `ready`, a late `basic` is ignored and `stage` still reads `ready`. A stage that the driver processes changes `stage` always, and it changes the LEDs only while the pattern is `breathe` or `progress`. When an application has set another pattern, a late stage leaves it.
 
 The template unit `respeaker-stage@.service` writes its instance name to `stage`. Each target wants its instance. The standalone unit `respeaker-stage-ready.service` writes `ready` after `multi-user.target` and the `multi-user` stage. `/etc/modules-load.d/respeaker-2mic.conf` loads the module before `sysinit.target`, so that the first stages find the attribute.
 
