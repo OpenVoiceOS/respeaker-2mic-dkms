@@ -13,11 +13,11 @@ The directory is `/sys/bus/spi/drivers/respeaker-2mic/spi0.0`.
 | `pattern_brightness` | read, write | 0 to 255; scales the colours |
 | `pattern_period_ms` | read, write | 300 to 20000 |
 | `pattern_value` | read, write | 0 to 100, for `level` and `progress` |
-| `stage` | read, write | a boot stage, see below; reads the last stage written, or `none` |
+| `stage` | read, write | a boot stage, see below; reads the last stage that the driver processed, or `none`. The driver ignores a stage that does not come after that stage |
 | `pixel` | read, write | write `<index> <RRGGBB>`, index 0 to 2; the pattern becomes `off` and the other LEDs keep their colour. A read returns the frame, as `frame` does |
-| `frame` | read | 3 values `RRGGBB`, separated by spaces, LED 0 first: the colours that the driver last sent to the 3 LEDs, after the brightness scale |
+| `frame` | read | 3 values `RRGGBB`, separated by spaces, LED 0 first: the colours that the driver last sent to the 3 LEDs without an SPI error, after the brightness scale |
 
-Every attribute reads back the last state that the driver sent.
+`pixel`, `frame` and the LED class devices change only after the SPI transfer succeeds. After a failed transfer, they keep the colours of the last frame that was sent, and the next render sends the frame again.
 
 The engine renders the 3 LEDs as a ring of 3 pixels, each 40 ms. It writes to the SPI bus only when the frame changes.
 
@@ -51,7 +51,7 @@ The attribute `stage` takes a boot stage, and the module renders it:
 | `multi-user` | `progress` 90, 00c0c0 |
 | `ready` | `breathe` 00c040 |
 
-A stage changes the LEDs only when it comes after the last stage shown, and only while the pattern is `breathe` or `progress`. When an application has set another pattern, a late stage leaves it.
+A stage that does not come after the last processed stage changes nothing. After `ready`, a late `basic` is ignored and `stage` still reads `ready`. A stage that the driver processes changes `stage` always, and it changes the LEDs only while the pattern is `breathe` or `progress`. When an application has set another pattern, a late stage leaves it.
 
 The template unit `respeaker-stage@.service` writes its instance name to `stage`. Each target wants its instance. The standalone unit `respeaker-stage-ready.service` writes `ready` after `multi-user.target` and the `multi-user` stage. `/etc/modules-load.d/respeaker-2mic.conf` loads the module before `sysinit.target`, so that the first stages find the attribute.
 

@@ -349,15 +349,15 @@ static const struct rs_pattern_desc patterns[] = {
 };
 static_assert(ARRAY_SIZE(patterns) == PAT_COUNT);
 
-/* Write rs->shown to the LEDs. Called with rs->lock held. */
-static int rs_flush(struct rs2 *rs)
+/* Write a frame to the LEDs. Called with rs->lock held. */
+static int rs_flush(struct rs2 *rs, const u32 *frame)
 {
 	u8 *p = rs->buf;
 
 	memset(p, 0, 4);
 	p += 4;
 	for (int i = 0; i < RING; i++) {
-		u32 rgb = rs_scale(rs->shown[i], rs->brightness);
+		u32 rgb = rs_scale(frame[i], rs->brightness);
 
 		*p++ = 0xe0 | 31;
 		*p++ = rgb & 0xff;
@@ -366,6 +366,18 @@ static int rs_flush(struct rs2 *rs)
 	}
 	memset(p, 0xff, 4);
 	return spi_write(rs->spi, rs->buf, FRAME_BYTES);
+}
+
+/* Send a frame and record it as shown only when the transfer worked. Called with rs->lock held. */
+static int rs_show(struct rs2 *rs, const u32 *frame)
+{
+	int ret = rs_flush(rs, frame);
+
+	if (ret)
+		return ret;
+	memcpy(rs->shown, frame, sizeof(rs->shown));
+	rs->shown_valid = true;
+	return 0;
 }
 
 /* Render the pattern and show it. Called with rs->lock held. */
@@ -378,9 +390,7 @@ static int rs_render(struct rs2 *rs)
 	patterns[rs->pattern].render(rs, t, period);
 	if (rs->shown_valid && !memcmp(rs->ring, rs->shown, sizeof(rs->ring)))
 		return 0;
-	memcpy(rs->shown, rs->ring, sizeof(rs->ring));
-	rs->shown_valid = true;
-	return rs_flush(rs);
+	return rs_show(rs, rs->ring);
 }
 
 static void rs_pattern_frame(struct work_struct *work)
@@ -411,7 +421,7 @@ static ssize_t rs_refresh(struct rs2 *rs, size_t count)
 {
 	if (rs->pattern == PAT_OFF) {
 		/* pattern_brightness also scales the pixels set by hand */
-		int ret = rs_flush(rs);
+		int ret = rs_flush(rs, rs->shown);
 
 		return ret ?: count;
 	}
@@ -560,7 +570,7 @@ static ssize_t pixel_store(struct device *dev, struct device_attribute *attr,
 	char tmp[16];
 	char *s, *idx;
 	unsigned int i;
-	u32 rgb;
+	u32 rgb, frame[RING];
 	int ret;
 
 	if (count >= sizeof(tmp))
@@ -578,8 +588,9 @@ static ssize_t pixel_store(struct device *dev, struct device_attribute *attr,
 	guard(mutex)(&rs->lock);
 	rs->pattern = PAT_OFF;
 	cancel_delayed_work(&rs->pattern_work);
-	rs->shown[i] = rgb;
-	return rs_flush(rs) ?: count;
+	memcpy(frame, rs->shown, sizeof(frame));
+	frame[i] = rgb;
+	return rs_show(rs, frame) ?: count;
 }
 
 /* Boot stages, written by respeaker-stage@.service. A stage that is not later
@@ -625,7 +636,7 @@ static ssize_t stage_store(struct device *dev, struct device_attribute *attr,
 	return -EINVAL;
 }
 
-/* The last stage that was written, or "none". */
+/* The last stage that the driver processed, or "none". */
 static ssize_t stage_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
 	struct rs2 *rs = dev_get_drvdata(dev);
@@ -634,7 +645,7 @@ static ssize_t stage_show(struct device *dev, struct device_attribute *attr, cha
 	return sysfs_emit(buf, "%s\n", rs->stage_shown < 0 ? "none" : stages[rs->stage_shown].name);
 }
 
-/* The colours that the driver last sent, one RRGGBB value per LED. Called with rs->lock held. */
+/* The colours that the driver last sent successfully, one RRGGBB value per LED. Called with rs->lock held. */
 static ssize_t rs_frame_emit(struct rs2 *rs, char *buf)
 {
 	ssize_t len = 0;
@@ -690,15 +701,17 @@ static int rs_led_set(struct led_classdev *cdev, enum led_brightness level)
 	struct led_classdev_mc *mc = lcdev_to_mccdev(cdev);
 	struct rs_led *led = container_of(mc, struct rs_led, mc);
 	struct rs2 *rs = led->rs;
+	u32 frame[RING];
 
 	led_mc_calc_color_components(mc, level);
 	guard(mutex)(&rs->lock);
 	rs->pattern = PAT_OFF;
 	cancel_delayed_work(&rs->pattern_work);
-	rs->shown[led->index] = mc->subled_info[0].brightness << 16 |
-				mc->subled_info[1].brightness << 8 |
-				mc->subled_info[2].brightness;
-	return rs_flush(rs);
+	memcpy(frame, rs->shown, sizeof(frame));
+	frame[led->index] = mc->subled_info[0].brightness << 16 |
+			    mc->subled_info[1].brightness << 8 |
+			    mc->subled_info[2].brightness;
+	return rs_show(rs, frame);
 }
 
 static int rs_register_led(struct rs2 *rs, int index)
@@ -732,8 +745,7 @@ static void rs_stop(void *data)
 	cancel_delayed_work_sync(&rs->pattern_work);
 	guard(mutex)(&rs->lock);
 	rs->pattern = PAT_OFF;
-	memset(rs->shown, 0, sizeof(rs->shown));
-	rs_flush(rs);
+	rs_show(rs, (u32[RING]){});
 }
 
 static int rs_probe(struct spi_device *spi)
