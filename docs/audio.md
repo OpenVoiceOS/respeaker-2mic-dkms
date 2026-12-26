@@ -20,7 +20,7 @@ aplay test.wav
 
 The package has its own codec driver, `respeaker-2mic-audio`, and does not use `snd-soc-wm8960`.
 The `respeaker-2mic` overlay holds the sound card and takes the place of `dtoverlay=wm8960-soundcard`.
-The card name is `wm8960soundcard`.
+The ALSA card ID is `wm8960soundcard`, and the card name is `wm8960-soundcard`.
 
 | Control | Range | Default | Function |
 | :--- | :--- | :--- | :--- |
