@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare the tables of the docs pages with the source files. Standard library only."""
+"""Compare the docs tables and the README quickstart with the source files. Standard library only."""
 import re
 import sys
 from pathlib import Path
@@ -127,6 +127,12 @@ same("formats", settings["Formats"].split(", "), re.findall(r"SNDRV_PCM_FMTBIT_(
 same("ADC and DAC volume",
      [settings["ADC volume"].split()[0], settings["DAC volume"].split()[0]],
      [str(define(AUDIO, "ADC_VOL")), str(define(AUDIO, "DAC_VOL"))])
+
+# README quickstart
+readme = read("README.md")
+written = {f: v for v, f in re.findall(r"^echo (\S+) > \$D/(\w+)$", readme, re.M)}
+same("README quickstart output", dict(re.findall(r"^cat \$D/(\w+) +# (\S+)$", readme, re.M)), written)
+same("README quickstart pattern exists", written["pattern"] in [n for n, _ in code], True)
 
 print("compared:", "; ".join(compared))
 for f in failed:

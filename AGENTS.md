@@ -30,7 +30,7 @@ for f in overlays/*-overlay.dts; do dtc -@ -q -I dts -O dtb -o /dev/null "$f"; d
 for f in $(git ls-files '*.sh'); do sh -n "$f"; done
 ```
 
-Check the doc tables against the source (CI does not run this):
+Check the doc tables and the README quickstart against the source (CI does not run this):
 
 ```bash
 python3 docs/check_examples.py
