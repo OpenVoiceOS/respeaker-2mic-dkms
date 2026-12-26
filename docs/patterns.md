@@ -30,7 +30,7 @@ The [udev rule](install.md#file-access) sets which files the group `gpio` can wr
 | `pattern_brightness` | read, write | 0 to 255, scales every color | `255` |
 | `pattern_period_ms` | read, write | 300 to 20000 | `3000` |
 | `pattern_value` | read, write | 0 to 100, for `level` and `progress` | `0` |
-| `pixel` | read, write | write `<index> <RRGGBB>`, index 0 to 2 | |
+| `pixel` | read, write | write `<index> <color>`: index 0 to 2, color in the forms of `pattern_color` | |
 | `stage` | read, write | a [boot stage](#boot-and-shutdown) | `none` |
 | `frame` | read | 3 values `RRGGBB`, LED 0 first | |
 
@@ -118,7 +118,7 @@ With `boot_animation=0`, the boot stages do not change the LEDs.
 
 The input device `respeaker_button` sends `KEY_VOICECOMMAND` (582): value 1 on press, 0 on release.
 The overlay sets a debounce time of 20 ms.
-The [README](../README.md#use-with-openvoiceos) shows how to map the key to the OpenVoiceOS listener.
+The [README](../README.md#use-with-openvoiceos) describes the button with OpenVoiceOS.
 
 ## Boot and shutdown
 

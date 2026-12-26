@@ -7,7 +7,7 @@ verify: python3 docs/check_examples.py
 see: docs/index.md
 -->
 
-This package is a Linux kernel driver for the Seeed ReSpeaker 2-Mic Pi HAT on a Raspberry Pi.
+This package is a Linux 6.12 kernel driver for the Seeed ReSpeaker 2-Mic Pi HAT on a Raspberry Pi.
 DKMS builds it.
 It gives the 3 APA102 RGB LEDs a pattern engine and the button an input device.
 It gives the WM8960 codec a driver with fixed routing and two mixer controls, `Master` and `Capture`.
@@ -42,27 +42,11 @@ cat $D/pattern_color    # 00c0c0
 
 ## Use with OpenVoiceOS
 
-**Button.** The button sends `KEY_VOICECOMMAND`.
-The `respeaker` preset of [ovos-PHAL-plugin-hotkeys](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-hotkeys) maps this key to `ovos.mic.listen`.
-The presets are in a prerelease of the plugin only, so the install command allows prereleases:
-
-```bash
-uv pip install --prerelease=allow ovos-PHAL-plugin-hotkeys
-```
-
-Run it in the environment that runs PHAL. The user that runs PHAL must be able to read the input devices.
-
-Add this to `mycroft.conf`:
-
-```json
-{
-  "PHAL": {
-    "ovos-PHAL-plugin-hotkeys": {
-      "board": "respeaker"
-    }
-  }
-}
-```
+**Button.** The button is the input device `respeaker_button`, which sends `KEY_VOICECOMMAND`.
+The `respeaker` preset of the [ovos-PHAL-plugin-hotkeys](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-hotkeys) prerelease maps this key to `ovos.mic.listen`.
+The plugin does not read this button.
+It reads input devices that have the `kbd` handler, and Linux does not give that handler to a device with only this key.
+[LEDs, button and boot](docs/patterns.md#button) describes the events of the button.
 
 **Volume.** [ovos-PHAL-plugin-alsa](https://github.com/OpenVoiceOS/ovos-PHAL-plugin-alsa) takes the first mixer control of the default card.
 It cannot mute this card, because the card has no playback switch.

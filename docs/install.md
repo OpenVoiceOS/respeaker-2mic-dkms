@@ -29,10 +29,16 @@ sudo reboot
 3. It compiles the overlay and copies it to `/boot/firmware/overlays/respeaker-2mic.dtbo`.
 4. It removes the line `dtoverlay=wm8960-soundcard` from `/boot/firmware/config.txt`.
 5. It adds the lines below to that file when they are missing.
-6. It installs the udev rule `/etc/udev/rules.d/90-respeaker-2mic.rules`.
-7. It deletes `/var/lib/alsa/asound.state`, the saved mixer values.
-8. It installs `/etc/asound.conf`. It first copies a different `/etc/asound.conf` to `/etc/asound.conf.bak`.
-9. It installs `/etc/modules-load.d/respeaker-2mic.conf` and the two boot stage units, and enables them.
+6. It deletes these files, which other versions of this package installed:
+   - the `respeaker-leds` units
+   - the programs `respeaker-2mic-audio` and `respeaker-leds` in `/usr/local/sbin`
+   - the udev rule `91-respeaker-2mic-audio.rules`
+   - the drop-in directory and the target link of `respeaker-stage@ready.service`
+   - `/etc/modprobe.d/respeaker-2mic.conf`, when it contains `boot_animation`
+7. It installs the udev rule `/etc/udev/rules.d/90-respeaker-2mic.rules`.
+8. It deletes `/var/lib/alsa/asound.state`, the saved mixer values.
+9. It installs `/etc/asound.conf`. It first copies a different `/etc/asound.conf` to `/etc/asound.conf.bak`.
+10. It installs `/etc/modules-load.d/respeaker-2mic.conf` and the two boot stage units, and enables them.
 
 ```text
 dtparam=i2c_arm=on
@@ -85,6 +91,7 @@ sudo reboot
 
 `uninstall.sh` removes the modules, the overlay, the udev rule, the modules-load file and the boot stage units.
 It also removes the drop-in directory `respeaker-stage-ready.service.d`.
+It deletes the files of other versions that step 6 of the install script lists.
 It puts `/etc/asound.conf.bak` back, or deletes `/etc/asound.conf` when no backup exists.
 It changes the line `dtoverlay=respeaker-2mic` to `dtoverlay=wm8960-soundcard`.
 
